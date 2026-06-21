@@ -1,0 +1,474 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>ASCII-Art-Generator</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+
+  body {
+    background: #0d0d0d;
+    color: #e0e0e0;
+    font-family: 'Segoe UI', sans-serif;
+    min-height: 100vh;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    padding: 40px 20px;
+  }
+
+  h1 {
+    font-size: 1.4rem;
+    letter-spacing: 4px;
+    text-transform: uppercase;
+    color: #00ff99;
+    margin-bottom: 8px;
+  }
+
+  .subtitle {
+    font-size: 0.8rem;
+    color: #555;
+    margin-bottom: 36px;
+    letter-spacing: 2px;
+  }
+
+  .card {
+    background: #161616;
+    border: 1px solid #222;
+    border-radius: 12px;
+    padding: 28px;
+    width: 100%;
+    max-width: 760px;
+  }
+
+  .input-row {
+    display: flex;
+    gap: 10px;
+    margin-bottom: 16px;
+  }
+
+  input[type="text"] {
+    flex: 1;
+    background: #0d0d0d;
+    border: 1px solid #333;
+    border-radius: 8px;
+    color: #e0e0e0;
+    font-size: 1rem;
+    padding: 10px 14px;
+    outline: none;
+    transition: border-color 0.2s;
+  }
+
+  input[type="text"]:focus { border-color: #00ff99; }
+
+  button {
+    background: #00ff99;
+    border: none;
+    border-radius: 8px;
+    color: #000;
+    cursor: pointer;
+    font-size: 0.9rem;
+    font-weight: 700;
+    padding: 10px 20px;
+    transition: background 0.2s, transform 0.1s;
+  }
+
+  button:hover { background: #00cc77; }
+  button:active { transform: scale(0.97); }
+
+  .styles-row {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin-bottom: 20px;
+  }
+
+  .style-btn {
+    background: #1e1e1e;
+    border: 1px solid #333;
+    border-radius: 6px;
+    color: #aaa;
+    cursor: pointer;
+    font-size: 0.75rem;
+    font-weight: 600;
+    padding: 6px 14px;
+    transition: all 0.15s;
+  }
+
+  .style-btn:hover { border-color: #00ff99; color: #00ff99; background: #1e1e1e; }
+  .style-btn.active { background: #00ff9922; border-color: #00ff99; color: #00ff99; }
+
+  .output-wrapper {
+    position: relative;
+    background: #0a0a0a;
+    border: 1px solid #1e1e1e;
+    border-radius: 8px;
+    padding: 20px;
+    min-height: 120px;
+  }
+
+  pre#output {
+    font-family: 'Courier New', monospace;
+    font-size: 0.72rem;
+    line-height: 1.15;
+    color: #00ff99;
+    white-space: pre;
+    overflow-x: auto;
+    word-break: normal;
+  }
+
+  .placeholder {
+    color: #333;
+    font-family: 'Courier New', monospace;
+    font-size: 0.9rem;
+    text-align: center;
+    padding: 24px 0;
+  }
+
+  .actions {
+    display: flex;
+    gap: 10px;
+    margin-top: 14px;
+  }
+
+  .copy-btn {
+    background: #1e1e1e;
+    border: 1px solid #333;
+    border-radius: 7px;
+    color: #aaa;
+    cursor: pointer;
+    font-size: 0.8rem;
+    padding: 7px 16px;
+  }
+
+  .copy-btn:hover { border-color: #00ff99; color: #00ff99; background: #1e1e1e; }
+
+  .copied { color: #00ff99 !important; border-color: #00ff99 !important; }
+
+  .size-row {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    margin-bottom: 16px;
+    font-size: 0.8rem;
+    color: #666;
+  }
+
+  input[type="range"] {
+    accent-color: #00ff99;
+    flex: 1;
+  }
+
+  #size-label { color: #00ff99; min-width: 24px; }
+</style>
+</head>
+<body>
+
+<h1>ASCII Art Generator</h1>
+<p class="subtitle">Text → Kunst</p>
+
+<div class="card">
+  <div class="input-row">
+    <input type="text" id="textInput" placeholder="Text eingeben…" maxlength="12" value="HALLO">
+    <button onclick="generate()">Generieren</button>
+  </div>
+
+  <div class="styles-row" id="stylesRow"></div>
+
+  <div class="size-row">
+    <span>Größe</span>
+    <input type="range" id="sizeRange" min="1" max="3" step="1" value="2" oninput="onSizeChange(this.value)">
+    <span id="size-label">M</span>
+  </div>
+
+  <div class="output-wrapper">
+    <pre id="output"><span class="placeholder">← Text eingeben und auf Generieren klicken</span></pre>
+  </div>
+
+  <div class="actions">
+    <button class="copy-btn" id="copyBtn" onclick="copyOutput()">Kopieren</button>
+    <button class="copy-btn" onclick="downloadTxt()">Als .txt speichern</button>
+  </div>
+</div>
+
+<script>
+// ── Font definitions ────────────────────────────────────────────────────────
+// Each font maps A-Z, 0-9, space, and some punctuation.
+// Format: array of rows per character (all same height).
+
+const FONTS = {};
+
+// ── BLOCK (classic) ─────────────────────────────────────────────────────────
+FONTS.block = {
+  height: 5,
+  chars: {
+    ' ': ['   ','   ','   ','   ','   '],
+    'A': [' █████ ','██   ██','███████','██   ██','██   ██'],
+    'B': ['██████ ','██   ██','██████ ','██   ██','██████ '],
+    'C': [' █████ ','██   ██','██     ','██   ██',' █████ '],
+    'D': ['██████ ','██   ██','██   ██','██   ██','██████ '],
+    'E': ['███████','██     ','█████  ','██     ','███████'],
+    'F': ['███████','██     ','█████  ','██     ','██     '],
+    'G': [' █████ ','██   ██','██  ████','██   ██',' ████████'],
+    'H': ['██   ██','██   ██','███████','██   ██','██   ██'],
+    'I': ['███','  █  ','  █  ','  █  ','███'],
+    'J': ['  █████','    ██ ','    ██ ','██  ██ ',' █████ '],
+    'K': ['██   ██','██  ██ ','█████  ','██  ██ ','██   ██'],
+    'L': ['██     ','██     ','██     ','██     ','███████'],
+    'M': ['██   ██','███ ███','██ █ ██','██   ██','██   ██'],
+    'N': ['██   ██','███  ██','██ █ ██','██  ███','██   ██'],
+    'O': [' █████ ','██   ██','██   ██','██   ██',' █████ '],
+    'P': ['██████ ','██   ██','██████ ','██     ','██     '],
+    'Q': [' █████ ','██   ██','██   ██','██  ███',' ████ █'],
+    'R': ['██████ ','██   ██','██████ ','██  ██ ','██   ██'],
+    'S': [' █████ ','██   ██',' █████ ','    ███',' █████ '],
+    'T': ['███████','  ██   ','  ██   ','  ██   ','  ██   '],
+    'U': ['██   ██','██   ██','██   ██','██   ██',' █████ '],
+    'V': ['██   ██','██   ██','██   ██',' ██ ██ ','  ███  '],
+    'W': ['██   ██','██   ██','██ █ ██','███ ███','██   ██'],
+    'X': ['██   ██',' ██ ██ ','  ███  ',' ██ ██ ','██   ██'],
+    'Y': ['██   ██',' ██ ██ ','  ███  ','  ██   ','  ██   '],
+    'Z': ['███████','   ██  ','  ██   ',' ██    ','███████'],
+    '0': [' █████ ','██  ███','██ █ ██','███  ██',' █████ '],
+    '1': ['  ██   ',' ███   ','  ██   ','  ██   ','██████ '],
+    '2': [' █████ ','██   ██','   ███ ',' ██    ','███████'],
+    '3': [' █████ ','    ██ ','  ████ ','    ██ ',' █████ '],
+    '4': ['██  ██ ','██  ██ ','███████','    ██ ','    ██ '],
+    '5': ['███████','██     ','██████ ','    ███','██████ '],
+    '6': [' █████ ','██     ','██████ ','██   ██',' █████ '],
+    '7': ['███████','    ██ ','   ██  ','  ██   ',' ██    '],
+    '8': [' █████ ','██   ██',' █████ ','██   ██',' █████ '],
+    '9': [' █████ ','██   ██',' ██████','    ██ ',' █████ '],
+    '!': ['  ██  ','  ██  ','  ██  ','      ','  ██  '],
+    '?': [' ████ ','    ██','  ███ ','      ','  ██  '],
+  }
+};
+
+// ── SLIM ────────────────────────────────────────────────────────────────────
+FONTS.slim = {
+  height: 5,
+  chars: {
+    ' ': ['  ','  ','  ','  ','  '],
+    'A': ['/\\','||','||','||','  '],
+    'B': ['|>','|>','|>','|>','|/'],
+    'C': ['/¯','|  ','|  ','|_','\\_ '],
+    'D': ['|\\ ','| \\','| |','|_/','|/ '],
+    'E': ['|¯¯','|-- ','|   ','|__ ','|__ '],
+    'F': ['|¯¯','|-- ','|   ','|   ','|   '],
+    'G': [' /¯ ','|   ',"| '¯",'|__/','     '],
+    'H': ['|  |','|  |','|--|','|  |','|  |'],
+    'I': ['|','|','|','|','|'],
+    'J': ['  |',' |',' |','\\|','   '],
+    'K': ['|\\ ','|/ ','|< ','|\\ ','|  \\'],
+    'L': ['|  ','|  ','|  ','|__','|__'],
+    'M': ['/\\/\\','|  |','|  |','|  |','|  |'],
+    'N': ['|\\ |','| \\|','|  |','|  |','|  |'],
+    'O': [' () ','(  )','(  )','(  )',' () '],
+    'P': ['|¯\\','|_/','|  ','|  ','|  '],
+    'Q': [' () ','(  )','( o)',' \\) ','  \\  '],
+    'R': ['|¯\\','|_/','|\\ ','|  \\','|   \\'],
+    'S': [' /¯','/  ','|  ',' \\ ',' _/'],
+    'T': ['¯|¯','  |','  |','  |','  |'],
+    'U': ['|  |','|  |','|  |','\\  /','\\/ '],
+    'V': ['\\  /','\\  /','\\  /','\\/ ','   '],
+    'W': ['\\    /','\\    /','\\  / ','\\__/ ','      '],
+    'X': ['\\ /','\\/ ',' /\\','/ \\','    '],
+    'Y': ['\\ /','\\/ ','  |','  |','  |'],
+    'Z': ['¯¯/','  /','  \\','\\__','   '],
+    '0': ['0','0','0','0','0'],
+    '1': ['1','|','|','|','1'],
+    '!': ['!','!','!','.','!'],
+    '?': ['?','?',' ','.','.'],
+  }
+};
+
+// ── BUBBLE ──────────────────────────────────────────────────────────────────
+FONTS.bubble = {
+  height: 3,
+  chars: {
+    ' ': ['   ','   ','   '],
+    'A': ['╔═╗','╠═╣','╩ ╩'],
+    'B': ['╔╗ ','╠╩╗','╚═╝'],
+    'C': ['╔═╗','║  ','╚═╝'],
+    'D': ['╔╦╗','║║║','╚╩╝'],
+    'E': ['╔═╗','╠╣ ','╚═╝'],
+    'F': ['╔═╗','╠╣ ','╚   '],
+    'G': ['╔═╗','║ ╦','╚═╝'],
+    'H': ['╦ ╦','╠═╣','╩ ╩'],
+    'I': ['╦','║','╩'],
+    'J': [' ╦',' ║','╚╝'],
+    'K': ['╦╔╗','╠╩╗','╩ ╚'],
+    'L': ['╦  ','║  ','╚═╝'],
+    'M': ['╔╦╗','║║║','╩ ╩'],
+    'N': ['╔╗╔','║║║','╝╚╝'],
+    'O': ['╔═╗','║ ║','╚═╝'],
+    'P': ['╔═╗','╠═╝','╩  '],
+    'Q': ['╔═╗','║╔╗','╚╝╚'],
+    'R': ['╦═╗','╠╦╝','╩╚═'],
+    'S': ['╔═╗','╚═╗','╚═╝'],
+    'T': ['╔╦╗','  ║','  ╩'],
+    'U': ['╦ ╦','║ ║','╚═╝'],
+    'V': ['╦  ╦','╚╗╔╝','  ╚  '],
+    'W': ['╦ ╦','║║║','╚╩╝'],
+    'X': ['═╗╔═','╔╩╩╗','╚╗╔╝'],
+    'Y': ['╦ ╦','╚╦╝',' ╩  '],
+    'Z': ['╔═╗','╔═╝','╚══'],
+    '0': ['╔═╗','║║║','╚═╝'],
+    '1': ['╦','║','╩'],
+    '2': ['╔═╗','╔═╝','╚══'],
+    '3': ['╔═╗','╔═╣','╚═╝'],
+    '4': ['╦  ╦','╚═╣','   ╩'],
+    '5': ['╔══','╚═╗','╚═╝'],
+    '6': ['╔══','╠═╗','╚═╝'],
+    '7': ['══╗','  ║','  ╩'],
+    '8': ['╔═╗','╠═╣','╚═╝'],
+    '9': ['╔═╗','╚═╣','  ╩'],
+    '!': ['╦','║','╸'],
+    '?': ['╔╗','╔╝','╸ '],
+  }
+};
+
+// ── RETRO (dots) ─────────────────────────────────────────────────────────────
+FONTS.retro = {
+  height: 5,
+  chars: {
+    ' ': ['     ','     ','     ','     ','     '],
+    'A': ['..█..','.',' █ █ ','.',' ███ ','.','.',' █ █ ','.','.',' █ █ ','.'],
+    'B': ['.███.','.',' █ █ ','.','.',' ████','.','.',' █ █ ','.','.',' ████','.'],
+  }
+};
+// retro is complex — use a simple dot-matrix approach instead
+FONTS.retro = buildDotMatrix();
+
+function buildDotMatrix() {
+  // Convert block font chars using ▓ instead of █ and · instead of spaces
+  const dm = { height: 5, chars: {} };
+  for (const [ch, rows] of Object.entries(FONTS.block.chars)) {
+    dm.chars[ch] = rows.map(r =>
+      r.replace(/█/g, '▓').replace(/ /g, '·')
+    );
+  }
+  return dm;
+}
+
+// ── SHADOW ────────────────────────────────────────────────────────────────────
+FONTS.shadow = {
+  height: 5,
+  chars: {}
+};
+for (const [ch, rows] of Object.entries(FONTS.block.chars)) {
+  FONTS.shadow.chars[ch] = rows.map((r, i) =>
+    i === rows.length - 1
+      ? ' ' + r.replace(/█/g, '░')
+      : r.replace(/█/g, '▒') + (i > 0 ? ' ' : '')
+  );
+}
+
+// ── STYLE METADATA ────────────────────────────────────────────────────────────
+const STYLES = [
+  { key: 'block',  label: 'Block',   color: '#00ff99' },
+  { key: 'bubble', label: 'Bubble',  color: '#66aaff' },
+  { key: 'retro',  label: 'Retro',   color: '#ffaa00' },
+  { key: 'shadow', label: 'Shadow',  color: '#cc88ff' },
+  { key: 'slim',   label: 'Slim',    color: '#ff6677' },
+];
+
+let currentStyle = 'block';
+let currentSize  = 2;
+
+// ── Render ────────────────────────────────────────────────────────────────────
+function render(text, fontKey) {
+  const font = FONTS[fontKey];
+  if (!font) return '(unbekannter Stil)';
+  const chars = font.chars;
+  const height = font.height;
+  const GAP = ' ';
+
+  const rows = Array.from({ length: height }, () => '');
+
+  for (const raw of text.toUpperCase()) {
+    const ch = chars[raw] || chars['?'] || Array(height).fill(' ? ');
+    for (let r = 0; r < height; r++) {
+      rows[r] += (ch[r] ?? '   ') + GAP;
+    }
+  }
+
+  return rows.join('\n');
+}
+
+function scaleText(text, scale) {
+  if (scale === 1) return text;
+  return text.split('\n').map(line => {
+    // Repeat each character horizontally
+    const scaled = line.split('').map(c => c.repeat(scale)).join('');
+    return Array.from({ length: scale }, () => scaled).join('\n');
+  }).join('\n');
+}
+
+function generate() {
+  const text = document.getElementById('textInput').value.trim();
+  if (!text) return;
+  const raw = render(text, currentStyle);
+  const scaled = scaleText(raw, currentSize);
+  const pre = document.getElementById('output');
+  pre.innerHTML = '';
+  pre.textContent = scaled;
+  pre.style.color = STYLES.find(s => s.key === currentStyle)?.color ?? '#00ff99';
+}
+
+function onSizeChange(val) {
+  currentSize = parseInt(val);
+  const labels = { 1: 'S', 2: 'M', 3: 'L' };
+  document.getElementById('size-label').textContent = labels[currentSize];
+  generate();
+}
+
+function setStyle(key) {
+  currentStyle = key;
+  document.querySelectorAll('.style-btn').forEach(b => b.classList.remove('active'));
+  document.getElementById('btn-' + key)?.classList.add('active');
+  generate();
+}
+
+function copyOutput() {
+  const text = document.getElementById('output').textContent;
+  if (!text || text.includes('←')) return;
+  navigator.clipboard.writeText(text).then(() => {
+    const btn = document.getElementById('copyBtn');
+    btn.textContent = '✓ Kopiert!';
+    btn.classList.add('copied');
+    setTimeout(() => { btn.textContent = 'Kopieren'; btn.classList.remove('copied'); }, 1800);
+  });
+}
+
+function downloadTxt() {
+  const text = document.getElementById('output').textContent;
+  if (!text || text.includes('←')) return;
+  const blob = new Blob([text], { type: 'text/plain' });
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = 'ascii-art.txt';
+  a.click();
+}
+
+// ── Init ──────────────────────────────────────────────────────────────────────
+window.onload = () => {
+  const row = document.getElementById('stylesRow');
+  STYLES.forEach(s => {
+    const btn = document.createElement('button');
+    btn.className = 'style-btn' + (s.key === currentStyle ? ' active' : '');
+    btn.id = 'btn-' + s.key;
+    btn.textContent = s.label;
+    btn.onclick = () => setStyle(s.key);
+    row.appendChild(btn);
+  });
+  generate();
+};
+
+document.getElementById('textInput').addEventListener('keydown', e => {
+  if (e.key === 'Enter') generate();
+});
+</script>
+</body>
+</html>
